@@ -91,12 +91,12 @@ impl<T: Table> Function for Dbgen<T> {
         Description::from_schema(&schema::<T>())
     }
 
-    async fn prepare_query(metadata: &Metadata, _: &HostContext) -> Result<Self, Error> {
+    async fn prepare_operator(metadata: &Metadata, _: &HostContext) -> Result<Self, Error> {
         let arguments = Arguments::new(metadata)?;
         let units = T::units(arguments.scale_factor);
         let parts = Parts::new(&arguments, units);
         if parts.morsels > 0 {
-            // The text of the comments, once per worker. Here and not in the first morsels, which would wait for it
+            // The text of the comments, once per runtime. Here and not in the first morsels, which would wait for it
             TextPool::get_or_init_default();
         }
         Ok(Self {

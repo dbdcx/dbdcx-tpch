@@ -31,8 +31,8 @@ is nullable.
 
 ## Memory
 
-dbgen takes its comments from 300 MiB of random text. The first call in a worker generates it, without yielding, and the
-worker keeps it. The module declares at most 512 MiB of memory: **hosts with the default limit of 64 MiB have to raise
+dbgen takes its comments from 300 MiB of random text. The first call in a runtime generates it, without yielding, and the
+runtime keeps it. The module declares at most 512 MiB of memory: **hosts with the default limit of 64 MiB have to raise
 it** for this extension.
 
 Every local has an output of at most 2 MiB in memory. At most 32 locals of a call generate rows; if the host creates more,

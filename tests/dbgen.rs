@@ -16,7 +16,7 @@ use dbdcx::schemas::functions::root_as_metadata;
 use dbdcx_test_core::coroutine::{Options, Run};
 use dbdcx_test_core::functions::table_metadata;
 use dbdcx_test_core::{HttpRequest, HttpResponse, Result, Transport};
-use dbdcx_test_native::Worker;
+use dbdcx_test_native::Runtime;
 use dbdcx_test_native::pool::Pool;
 use tpchgen::dates::{MIN_GENERATE_DATE, TOTAL_DATE_RANGE, TPCHDate};
 use tpchgen::generators::{
@@ -32,12 +32,12 @@ impl Transport for NoRequests {
     }
 }
 
-/// The worker is shared by the tests, one after the other: each would generate the text of the comments again.
+/// The runtime is shared by the tests, one after the other: each would generate the text of the comments again.
 fn run_metadata(metadata: &[u8]) -> Result<Run> {
     static POOL: LazyLock<Mutex<Pool<'static>>> = LazyLock::new(|| {
         let path = std::env::var_os("TPCH_WASM").expect("TPCH_WASM is set by bazel test");
-        let worker = Worker::load(&std::fs::read(path).unwrap()).unwrap();
-        Mutex::new(Pool::new(Box::leak(Box::new(worker)), 3).unwrap())
+        let runtime = Runtime::load(&std::fs::read(path).unwrap()).unwrap();
+        Mutex::new(Pool::new(Box::leak(Box::new(runtime)), 3).unwrap())
     });
     let options = Options {
         locals: 64,
