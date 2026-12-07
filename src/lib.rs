@@ -91,7 +91,7 @@ impl<T: Table> Function for Dbgen<T> {
         Description::from_schema(&schema::<T>())
     }
 
-    async fn prepare_operator(metadata: &Metadata, _: &HostContext) -> Result<Self, Error> {
+    async fn prepare_executor(metadata: &Metadata, _: &HostContext) -> Result<Self, Error> {
         let arguments = Arguments::new(metadata)?;
         let units = T::units(arguments.scale_factor);
         let parts = Parts::new(&arguments, units);
