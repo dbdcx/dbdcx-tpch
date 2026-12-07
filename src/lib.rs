@@ -15,7 +15,10 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use dbdcx::Error;
 use dbdcx::arrow_array::{Array, RecordBatch};
 use dbdcx::arrow_schema::{Field, Schema, SchemaRef};
-use dbdcx::functions::{Context, Description, HostContext, Metadata, Morsel, SourceFunction, StepOptions, Unit};
+use dbdcx::functions::{
+    BoxedWorkStep, Context, Description, Function, HostContext, LocalStepSetup, Metadata, Morsel, StepOptions, Unit,
+    WorkStep,
+};
 use tpchgen::text::TextPool;
 
 use arguments::Arguments;
@@ -26,10 +29,7 @@ const OUTPUT_ROWS: usize = 8 * 1024;
 /// Units of a table per morsel, at least
 const MORSEL_UNITS: i64 = 8 * 1024;
 /// Every local has an output in memory, besides the 300 MiB of text
-const MAX_PARALLELISM: u32 = 32;
-
-/// The table function of a table.
-struct Dbgen<T>(PhantomData<T>);
+const MAX_LOCALS: u32 = 32;
 
 /// The parts of the table that a call generates.
 struct Parts {
@@ -40,12 +40,14 @@ struct Parts {
     morsels: u32,
 }
 
-struct Generate {
+/// The table function of a table.
+struct Dbgen<T> {
     scale_factor: f64,
     parts: Parts,
     estimated_rows: u64,
     schema: SchemaRef,
     next_morsel: AtomicU32,
+    table: PhantomData<T>,
 }
 
 impl Parts {
@@ -83,16 +85,13 @@ fn batch<T: Table>(rows: &[T::Row], schema: &SchemaRef) -> Result<RecordBatch, E
     RecordBatch::try_new(schema.clone(), columns).map_err(|e| Error::new(e.to_string()))
 }
 
-impl<T: Table> SourceFunction for Dbgen<T> {
-    type GlobalState = Generate;
-    type LocalState = ();
-
+impl<T: Table> Function for Dbgen<T> {
     async fn describe_call(metadata: &Metadata, _: &HostContext) -> Result<Description, Error> {
         Arguments::new(metadata)?;
         Description::from_schema(&schema::<T>())
     }
 
-    async fn prepare_global_state(metadata: &Metadata, _: &HostContext) -> Result<Generate, Error> {
+    async fn prepare_query(metadata: &Metadata, _: &HostContext) -> Result<Self, Error> {
         let arguments = Arguments::new(metadata)?;
         let units = T::units(arguments.scale_factor);
         let parts = Parts::new(&arguments, units);
@@ -100,34 +99,50 @@ impl<T: Table> SourceFunction for Dbgen<T> {
             // The text of the comments, once per worker. Here and not in the first morsels, which would wait for it
             TextPool::get_or_init_default();
         }
-        Ok(Generate {
+        Ok(Self {
             scale_factor: arguments.scale_factor,
             estimated_rows: units as u64 * T::ROWS_PER_UNIT * u64::from(parts.morsels) / parts.count as u64,
             parts,
             schema: Arc::new(schema::<T>()),
             next_morsel: AtomicU32::new(0),
+            table: PhantomData,
         })
     }
 
-    fn options(generate: &Generate) -> StepOptions {
+    async fn begin_work(self, _: &HostContext) -> Result<Option<BoxedWorkStep>, Error> {
+        Ok(Some(self.boxed()))
+    }
+}
+
+impl<T: Table> WorkStep for Dbgen<T> {
+    /// Whether the local works: the host chooses how many locals there are, and those beyond the limit have nothing to do
+    type LocalState = bool;
+
+    fn options(&self) -> StepOptions {
         StepOptions::new("generate")
-            .max_parallelism(MAX_PARALLELISM)
             .unit(Unit::Rows)
-            .estimate(generate.estimated_rows)
+            .estimate(self.estimated_rows)
+    }
+
+    async fn prepare_local_state(&self, setup: &LocalStepSetup, _: &HostContext) -> Result<bool, Error> {
+        Ok(setup.index < MAX_LOCALS)
     }
 
     /// Generates one part of the table.
-    async fn work(generate: &Generate, _: &mut (), cx: &mut Context) -> Result<Morsel, Error> {
-        let parts = &generate.parts;
-        let morsel = generate.next_morsel.fetch_add(1, Ordering::Relaxed);
+    async fn work(&self, works: &mut bool, cx: &mut Context) -> Result<Morsel, Error> {
+        if !*works {
+            return Ok(Morsel::Done);
+        }
+        let parts = &self.parts;
+        let morsel = self.next_morsel.fetch_add(1, Ordering::Relaxed);
         if morsel >= parts.morsels {
             return Ok(Morsel::Done);
         }
         // tpchgen counts parts from 1
         let part = parts.first + morsel as i32 + 1;
-        let mut rows = T::rows(generate.scale_factor, part, parts.count);
+        let mut rows = T::rows(self.scale_factor, part, parts.count);
         loop {
-            let output = batch::<T>(&rows.by_ref().take(OUTPUT_ROWS).collect::<Vec<_>>(), &generate.schema)?;
+            let output = batch::<T>(&rows.by_ref().take(OUTPUT_ROWS).collect::<Vec<_>>(), &self.schema)?;
             if output.num_rows() == 0 {
                 return Ok(Morsel::More);
             }
@@ -138,14 +153,14 @@ impl<T: Table> SourceFunction for Dbgen<T> {
 }
 
 dbdcx::export! {
-    source "tpch_customer" => Dbgen<Customer>,
-    source "tpch_lineitem" => Dbgen<LineItem>,
-    source "tpch_nation" => Dbgen<Nation>,
-    source "tpch_orders" => Dbgen<Orders>,
-    source "tpch_part" => Dbgen<Part>,
-    source "tpch_partsupp" => Dbgen<PartSupp>,
-    source "tpch_region" => Dbgen<Region>,
-    source "tpch_supplier" => Dbgen<Supplier>,
+    table "tpch_customer" => Dbgen<Customer>,
+    table "tpch_lineitem" => Dbgen<LineItem>,
+    table "tpch_nation" => Dbgen<Nation>,
+    table "tpch_orders" => Dbgen<Orders>,
+    table "tpch_part" => Dbgen<Part>,
+    table "tpch_partsupp" => Dbgen<PartSupp>,
+    table "tpch_region" => Dbgen<Region>,
+    table "tpch_supplier" => Dbgen<Supplier>,
 }
 
 #[cfg(test)]

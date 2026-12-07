@@ -12,7 +12,7 @@ use tpchgen::generators as tpch;
 /// A column with its name
 pub type Column = (&'static str, ArrayRef);
 
-pub trait Table: 'static {
+pub trait Table: Send + Sync + 'static {
     type Row;
 
     /// The rows per unit, on average
