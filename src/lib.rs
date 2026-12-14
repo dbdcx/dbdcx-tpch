@@ -114,7 +114,7 @@ async fn generate<T: Table>(state: &Buffer, worker: &mut Worker) -> Result<Vec<u
             if output.num_rows() == 0 {
                 break;
             }
-            worker.emit_batch(&output).await?;
+            worker.consume_output_batch(&output).await?;
             worker.progress(output.num_rows() as u64);
         }
     }
