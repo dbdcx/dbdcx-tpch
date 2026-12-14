@@ -13,8 +13,8 @@ use dbdcx::arrow_ipc::reader::StreamReader;
 use dbdcx::arrow_ipc::writer::StreamWriter;
 use dbdcx::arrow_schema::{DataType, Field, Schema};
 use dbdcx::schemas::functions::root_as_metadata;
-use dbdcx_test_core::coroutine::{Options, Run};
 use dbdcx_test_core::functions::table_metadata;
+use dbdcx_test_core::scheduler::{Options, Run};
 use dbdcx_test_core::{HttpRequest, HttpResponse, Result, Transport};
 use dbdcx_test_native::Runtime;
 use dbdcx_test_native::pool::Pool;
@@ -40,7 +40,7 @@ fn run_metadata(metadata: &[u8]) -> Result<Run> {
         Mutex::new(Pool::new(Box::leak(Box::new(runtime)), 3).unwrap())
     });
     let options = Options {
-        locals: 64,
+        parallelism: 64,
         ..Options::default()
     };
     let pool = POOL.lock().unwrap_or_else(PoisonError::into_inner);
@@ -123,7 +123,7 @@ fn tables(sf: f64) -> [(&'static str, Vec<String>); 8] {
 
 #[test]
 fn generates_the_rows_of_dbgen() {
-    // 0.1 has several morsels of the larger tables
+    // 0.1 has several tasks for the larger tables
     for (sf, text) in [(0.001, "0.001"), (0.1, "0.1")] {
         for (function, expected) in tables(sf) {
             let run = run(function, &[text]).unwrap();
