@@ -106,7 +106,7 @@ async fn generate<T: Table>(state: &Buffer, worker: &mut Worker) -> Result<Vec<u
     let scale_factor = f64::from_le_bytes(scale_factor.try_into().map_err(invalid)?);
     let parts = i32::from_le_bytes(parts.try_into().map_err(invalid)?);
     let schema = Arc::new(schema::<T>());
-    while let Some(part) = worker.next_morsel().await? {
+    while let Some(part) = worker.take_morsel().await? {
         let part = i32::from_le_bytes(part.as_slice().try_into().map_err(invalid)?);
         let mut rows = T::rows(scale_factor, part, parts);
         loop {
