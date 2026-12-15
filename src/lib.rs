@@ -93,7 +93,10 @@ impl<T: Table> Function for Dbgen<T> {
         let state = [&arguments.scale_factor.to_le_bytes()[..], &parts.count.to_le_bytes()].concat();
         // tpchgen counts parts from 1
         let numbers = (1..=parts.len).map(|part| (parts.first + part).to_le_bytes());
-        let mut task = Task::new(generate::<T>).state(state).morsels(numbers);
+        let mut task = Task::new(generate::<T>)
+            .constant_state(state)
+            .consumes_morsel_list(numbers)
+            .produces_output();
         scheduler.schedule_task(&mut task).await
     }
 }
@@ -106,7 +109,7 @@ async fn generate<T: Table>(state: &Buffer, worker: &mut Worker) -> Result<Vec<u
     let scale_factor = f64::from_le_bytes(scale_factor.try_into().map_err(invalid)?);
     let parts = i32::from_le_bytes(parts.try_into().map_err(invalid)?);
     let schema = Arc::new(schema::<T>());
-    while let Some(part) = worker.take_morsel().await? {
+    while let Some(part) = worker.next_morsel().await? {
         let part = i32::from_le_bytes(part.as_slice().try_into().map_err(invalid)?);
         let mut rows = T::rows(scale_factor, part, parts);
         loop {
@@ -114,7 +117,7 @@ async fn generate<T: Table>(state: &Buffer, worker: &mut Worker) -> Result<Vec<u
             if output.num_rows() == 0 {
                 break;
             }
-            worker.consume_output_batch(&output).await?;
+            worker.emit_rows(&output).await?;
             worker.progress(output.num_rows() as u64);
         }
     }
