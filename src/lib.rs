@@ -16,6 +16,7 @@ use dbdcx::arrow_array::{Array, RecordBatch};
 use dbdcx::arrow_buffer::Buffer;
 use dbdcx::arrow_schema::{Field, Schema, SchemaRef};
 use dbdcx::functions::{Description, Function, HostContext, Metadata, Scheduler, Task, Unit, Worker};
+use dbdcx::runtime::logging::{Level, log};
 
 use arguments::Arguments;
 use tables::{Customer, LineItem, Nation, Orders, Part, PartSupp, Region, Supplier, Table};
@@ -89,6 +90,11 @@ impl<T: Table> Function for Dbgen<T> {
         if parts.len == 0 {
             return Ok(());
         }
+        let Parts { count, first, len } = parts;
+        let scale_factor = arguments.scale_factor;
+        let json =
+            format!(r#"{{"scale_factor": {scale_factor}, "parts": {len}, "first_part": {first}, "of": {count}}}"#);
+        log(Level::Info, "generating", &json);
         scheduler.estimate(units as u64 * T::ROWS_PER_UNIT * parts.len as u64 / parts.count as u64);
         let state = [&arguments.scale_factor.to_le_bytes()[..], &parts.count.to_le_bytes()].concat();
         // tpchgen counts parts from 1
@@ -112,6 +118,7 @@ async fn generate<T: Table>(state: &Buffer, worker: &mut Worker) -> Result<Vec<u
     while let Some(part) = worker.next_morsel().await? {
         let part = i32::from_le_bytes(part.as_slice().try_into().map_err(invalid)?);
         let mut rows = T::rows(scale_factor, part, parts);
+        let mut generated = 0;
         loop {
             let output = batch::<T>(&rows.by_ref().take(OUTPUT_ROWS).collect::<Vec<_>>(), &schema)?;
             if output.num_rows() == 0 {
@@ -119,7 +126,13 @@ async fn generate<T: Table>(state: &Buffer, worker: &mut Worker) -> Result<Vec<u
             }
             worker.emit_rows(&output).await?;
             worker.progress(output.num_rows() as u64);
+            generated += output.num_rows();
         }
+        log(
+            Level::Trace,
+            "part-generated",
+            &format!(r#"{{"part": {part}, "rows": {generated}}}"#),
+        );
     }
     Ok(Vec::new())
 }
