@@ -48,7 +48,7 @@ fn run_metadata(metadata: &[u8]) -> Result<Run> {
 }
 
 fn run(function: &str, arguments: &[&str]) -> Result<Run> {
-    run_metadata(&table_metadata(function, arguments, &[], &[])?)
+    run_metadata(&table_metadata(function, arguments, &[])?)
 }
 
 fn outputs(run: &Run) -> Vec<RecordBatch> {
@@ -197,7 +197,7 @@ fn reads_the_arguments_of_a_sql_call() {
         .unwrap();
 
     // The SDK only has string arguments; replace their values
-    let strings = table_metadata("tpch_supplier", &["", "", ""], &[], &[]).unwrap();
+    let strings = table_metadata("tpch_supplier", &["", "", ""], &[]).unwrap();
     let mut metadata = root_as_metadata(&strings).unwrap().unpack();
     metadata.scalar_arguments = Some(writer.into_inner().unwrap());
     let mut builder = Default::default();
