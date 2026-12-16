@@ -7,3 +7,7 @@ Every table has a table function, e.g. `tpch_lineitem(sf)` returns the line item
 bazel build //:tpch   # bazel-bin/tpch.wasm
 bazel test //...
 ```
+
+`dbdcx.toml` declares the extension: its title, description, version, functions and examples, which the build writes
+into the file. A tag `v<version>` of it publishes the file, signed with an attestation of GitHub, in the release of the
+tag as `dbdcx-tpch-wasm32-wasip1.wasm`.
