@@ -99,11 +99,12 @@ impl<T: Table> Function for Dbgen<T> {
         let state = [&arguments.scale_factor.to_le_bytes()[..], &parts.count.to_le_bytes()].concat();
         // tpchgen counts parts from 1
         let numbers = (1..=parts.len).map(|part| (parts.first + part).to_le_bytes());
-        let mut task = Task::new(generate::<T>)
+        let task = Task::new(generate::<T>)
             .constant_state(state)
             .consumes_morsel_list(numbers)
             .produces_output();
-        scheduler.schedule_task(&mut task).await
+        scheduler.schedule_task(task).await?;
+        Ok(())
     }
 }
 
