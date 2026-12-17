@@ -54,10 +54,14 @@ bazel build -c opt //:tpch   # bazel-bin/tpch.wasm
 bazel test //...
 ```
 
-`dbgen_test` compares every table with the text output of tpchgen. `bazel run @dbdcx//bazel:rustfmt` formats the code.
+`bazel test //:dbgen_test` runs the compiled extension with `dbdcx-driver` and compares every table with the text
+output of tpchgen. The tests share a four-instance session to reuse the cached comment text.
+The driver schedules up to 64 workers on those instances.
 
-The SDK is pinned to a commit in `MODULE.bazel`, and its action `install-webkit-libraries` to the same one in
-`.github/workflows/test.yml`. To build against a local checkout, add this to `.bazelrc.user`, which git ignores:
+`bazel run @dbdcx//bazel:rustfmt` formats the code.
+
+Keep the SDK commit in `MODULE.bazel`, `.github/workflows/build.yml` and `.github/workflows/release.yml` in sync.
+To build against a local checkout, add this to `.bazelrc.user`, which git ignores:
 
 ```
 common --override_module=dbdcx=/absolute/path/to/dbdc-extension-sdk
