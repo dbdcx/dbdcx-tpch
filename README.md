@@ -1,14 +1,19 @@
-# tpch
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="misc/logo/wordmark-dark-theme.svg">
+    <img src="misc/logo/wordmark-light-theme.svg" alt="Database.com" width="320">
+  </picture>
+</p>
+<p align="center"><strong>TPC-H</strong></p>
 
-An experimental [dbdcx](https://github.com/dbdcx/dbdc-extension-sdk) extension that generates the tables of TPC-H.
-Every table has a table function, e.g. `tpch_lineitem(sf)` returns the line items of a scale factor.
+---
 
-```
+A [dbdcx](https://github.com/dbdcx/dbdc-extension-sdk) extension that generates the tables of TPC-H, one table function
+each, e.g. `tpch_lineitem(sf)`. [More](docs/tpch.md).
+
+```sh
 bazel build //:tpch   # bazel-bin/tpch.wasm
 bazel test //...
 ```
 
-`dbdcx.yaml` declares the extension: its title, description, version, functions and examples, which the build writes
-into the file. A tag `v<version>` of it publishes the file, signed with an attestation of GitHub, in the release of the
-tag as `dbdcx-tpch-wasm32-wasip1.wasm`. Every commit of main has the file too, unsigned, as an artifact of its run of the
-workflow Build. Both workflows are that of the SDK (`.github/workflows/extension.yml`).
+`dbdcx.yaml` declares the extension. A tag `v<version>` publishes a signed release, with the workflow of the SDK.
