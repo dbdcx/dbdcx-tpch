@@ -4,6 +4,9 @@ description: >
   Generates the tables of TPC-H, like dbgen in DuckDB: every table has a table function, e.g. tpch_lineitem(sf) returns
   the line items of a scale factor. The rows are those of dbgen, generated in parallel.
 version: 0.0.1
+logo:
+  light_theme: logo.svg
+  dark_theme: logo-dark.svg
 
 functions:
   - name: tpch_customer
