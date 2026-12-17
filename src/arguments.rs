@@ -26,8 +26,19 @@ pub struct Arguments {
 impl Arguments {
     pub fn new(metadata: &Metadata) -> Result<Self, Error> {
         let count = metadata.root().arguments().map_or(0, |arguments| arguments.len());
-        let values = (0..count)
+        let mut values = (0..count)
             .map(|position| number(metadata, position))
+            .collect::<Result<Vec<_>, _>>()?;
+        // Optional parameters that the call left out are NULL
+        while values.last() == Some(&None) {
+            values.pop();
+        }
+        let values = values
+            .into_iter()
+            .enumerate()
+            .map(|(position, value)| {
+                value.ok_or_else(|| Error::new(format!("argument {} must be a number that is not NULL", position + 1)))
+            })
             .collect::<Result<Vec<_>, _>>()?;
         Self::from_values(&values)
     }
@@ -62,8 +73,9 @@ impl Arguments {
     }
 }
 
-/// The value of the argument at this position of the call. SQL has several types for numbers, e.g. `0.1` is a Numeric.
-fn number(metadata: &Metadata, position: usize) -> Result<f64, Error> {
+/// The value of the argument at this position of the call, None if it is NULL. SQL has several types for numbers, e.g.
+/// `0.1` is a Numeric.
+fn number(metadata: &Metadata, position: usize) -> Result<Option<f64>, Error> {
     let invalid = |problem: &str| Error::new(format!("argument {} {problem}", position + 1));
     let arguments = metadata.root().arguments().unwrap_or_default();
     let argument = arguments
@@ -75,11 +87,16 @@ fn number(metadata: &Metadata, position: usize) -> Result<f64, Error> {
     }
     let values = metadata.root().scalar_arguments();
     let values = read_batch(values.ok_or_else(|| invalid("has no value"))?.bytes())?;
-    values
+    let column = values
         .columns()
         .get(argument.field() as usize)
-        .and_then(first_number)
-        .ok_or_else(|| invalid("must be a number that is not NULL"))
+        .ok_or_else(|| invalid("has no value"))?;
+    if column.is_empty() || column.is_null(0) {
+        return Ok(None);
+    }
+    first_number(column)
+        .map(Some)
+        .ok_or_else(|| invalid("must be a number"))
 }
 
 /// The first value of a column as a number; strings are parsed.

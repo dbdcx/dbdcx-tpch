@@ -10,38 +10,110 @@ functions:
     kind: table
     description: >
       The rows of the table customer of TPC-H at a scale factor: tpch_customer(sf) or tpch_customer(sf, children, step).
+    parameters:
+      - name: sf
+        type: double
+      - name: children
+        type: integer
+        optional: true
+      - name: step
+        type: integer
+        optional: true
 
   - name: tpch_lineitem
     kind: table
     description: >
       The rows of the table lineitem of TPC-H at a scale factor: tpch_lineitem(sf) or tpch_lineitem(sf, children, step).
+    parameters:
+      - name: sf
+        type: double
+      - name: children
+        type: integer
+        optional: true
+      - name: step
+        type: integer
+        optional: true
 
   - name: tpch_nation
     kind: table
     description: "The rows of the table nation of TPC-H: tpch_nation(sf)."
+    parameters:
+      - name: sf
+        type: double
+      - name: children
+        type: integer
+        optional: true
+      - name: step
+        type: integer
+        optional: true
 
   - name: tpch_orders
     kind: table
     description: >
       The rows of the table orders of TPC-H at a scale factor: tpch_orders(sf) or tpch_orders(sf, children, step).
+    parameters:
+      - name: sf
+        type: double
+      - name: children
+        type: integer
+        optional: true
+      - name: step
+        type: integer
+        optional: true
 
   - name: tpch_part
     kind: table
     description: "The rows of the table part of TPC-H at a scale factor: tpch_part(sf) or tpch_part(sf, children, step)."
+    parameters:
+      - name: sf
+        type: double
+      - name: children
+        type: integer
+        optional: true
+      - name: step
+        type: integer
+        optional: true
 
   - name: tpch_partsupp
     kind: table
     description: >
       The rows of the table partsupp of TPC-H at a scale factor: tpch_partsupp(sf) or tpch_partsupp(sf, children, step).
+    parameters:
+      - name: sf
+        type: double
+      - name: children
+        type: integer
+        optional: true
+      - name: step
+        type: integer
+        optional: true
 
   - name: tpch_region
     kind: table
     description: "The rows of the table region of TPC-H: tpch_region(sf)."
+    parameters:
+      - name: sf
+        type: double
+      - name: children
+        type: integer
+        optional: true
+      - name: step
+        type: integer
+        optional: true
 
   - name: tpch_supplier
     kind: table
     description: >
       The rows of the table supplier of TPC-H at a scale factor: tpch_supplier(sf) or tpch_supplier(sf, children, step).
+    parameters:
+      - name: sf
+        type: double
+      - name: children
+        type: integer
+        optional: true
+      - name: step
+        type: integer
+        optional: true
 
 examples:
   - title: Create the line items of scale factor 1
