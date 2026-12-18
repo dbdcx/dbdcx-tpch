@@ -17,10 +17,13 @@ The functions are `tpch_customer`, `tpch_lineitem`, `tpch_nation`, `tpch_orders`
 
 `tpch_lineitem(sf)` or `tpch_lineitem(sf, children, step)`, with constants:
 
-| Argument | |
-| --- | --- |
-| `sf` | The scale factor, from 0.001 to 100000. 0 has the columns without rows |
-| `children`, `step` | Generate only one of `children` parts of the table, `step` from 0. The parts together have every row once |
+| Argument | Type | |
+| --- | --- | --- |
+| `sf` | Double | The scale factor, from 0.001 to 100000. 0 has the columns without rows |
+| `children`, `step` | Integer | Generate only one of `children` parts of the table, `step` from 0. The parts together have every row once |
+
+E.g. `tpch_lineitem(0.01, 4, 0)` is the first quarter of the line items of scale factor 0.01. Numbers of other types
+convert, e.g. `1` for `sf`; text does not.
 
 `tpch_nation` and `tpch_region` have the same rows for every scale factor, all of them in step 0.
 

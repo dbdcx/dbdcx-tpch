@@ -24,10 +24,9 @@ fn generate(mut call: Call) -> Result<Output> {
     SESSION.lock().unwrap_or_else(PoisonError::into_inner).run(&call, &())
 }
 
-fn run(function: &str, arguments: &[&str]) -> Result<Output> {
+fn run(function: &str, arguments: Vec<Argument>) -> Result<Output> {
     let mut call = Call::new(Kind::Table, function);
-    call.arguments
-        .extend(arguments.iter().map(|&s| Argument::Text(s.into())));
+    call.arguments = arguments;
     generate(call)
 }
 
@@ -99,9 +98,9 @@ fn tables(sf: f64) -> [(&'static str, Vec<String>); 8] {
 #[test]
 fn generates_the_rows_of_dbgen() {
     // 0.1 has several tasks for the larger tables
-    for (sf, text) in [(0.001, "0.001"), (0.1, "0.1")] {
+    for sf in [0.001, 0.1] {
         for (function, expected) in tables(sf) {
-            let run = run(function, &[text]).unwrap();
+            let run = run(function, vec![Argument::Float(sf)]).unwrap();
             assert_lines(&lines(&run), &expected);
             let progress = run.progress();
             assert_eq!(progress, expected.len() as u64, "the progress of {function}");
@@ -114,7 +113,8 @@ fn the_steps_generate_every_row_once() {
     for (function, expected) in tables(0.01) {
         let mut all = vec![];
         for step in 0..3 {
-            all.extend(lines(&run(function, &["0.01", "3", &step.to_string()]).unwrap()));
+            let arguments = vec![Argument::Float(0.01), Argument::Integer(3), Argument::Integer(step)];
+            all.extend(lines(&run(function, arguments).unwrap()));
         }
         all.sort_unstable();
         assert_lines(&all, &expected);
@@ -123,7 +123,7 @@ fn the_steps_generate_every_row_once() {
 
 #[test]
 fn describes_the_columns() {
-    let run = run("tpch_orders", &["0.001"]).unwrap();
+    let run = run("tpch_orders", vec![Argument::Float(0.001)]).unwrap();
     let columns = [
         ("o_orderkey", DataType::Int64),
         ("o_custkey", DataType::Int64),
@@ -149,13 +149,19 @@ fn describes_the_columns() {
 #[test]
 fn scale_factor_0_has_no_rows() {
     for function in ["tpch_lineitem", "tpch_region"] {
-        assert!(run(function, &["0"]).unwrap().run.outputs.is_empty());
+        assert!(
+            run(function, vec![Argument::Integer(0)])
+                .unwrap()
+                .run
+                .outputs
+                .is_empty()
+        );
     }
 }
 
 #[test]
 fn reads_the_arguments_of_a_sql_call() {
-    // tpch_supplier(0.01, 2, 1)
+    // tpch_supplier(0.01, 2, 1): the host converts the Numeric to a Double
     let sf = Decimal128Array::from(vec![1]).with_precision_and_scale(3, 2).unwrap();
     let mut call = Call::new(Kind::Table, "tpch_supplier");
     call.arguments = vec![
@@ -169,15 +175,22 @@ fn reads_the_arguments_of_a_sql_call() {
 
 #[test]
 fn reports_invalid_arguments() {
-    let error = |arguments: &[&str]| run("tpch_nation", arguments).unwrap_err().0;
+    use Argument::{Float, Integer, Null, Text};
     for (arguments, message) in [
-        (&[][..], "the arguments are sf"),
-        (&["one"], "argument 1 must be a number"),
-        (&["-1"], "sf is -1"),
-        (&["1", "4"], "children also needs step"),
-        (&["1", "4", "4"], "step is 4"),
+        (vec![], "sf, is missing"),
+        (vec![Null], "argument 1 must be a number that is not NULL"),
+        (vec![Integer(-1)], "sf is -1"),
+        (vec![Integer(1), Integer(4)], "children also needs step"),
+        (vec![Integer(1), Null, Integer(0)], "step also needs children"),
+        (vec![Integer(1), Integer(4), Integer(4)], "step is 4"),
+        // The host does not convert other types
+        (vec![Text("1".into())], "sf, is Utf8 and not Float64"),
+        (
+            vec![Integer(1), Float(4.0), Integer(0)],
+            "children, is Float64 and not Int32",
+        ),
     ] {
-        let error = error(arguments);
+        let error = run("tpch_nation", arguments).unwrap_err().0;
         assert!(error.contains(message), "{error}");
     }
 }
