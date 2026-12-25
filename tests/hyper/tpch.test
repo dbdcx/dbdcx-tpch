@@ -1,0 +1,19 @@
+query tsv NN
+SELECT count(*), min(l_shipdate)::text FROM tpch_lineitem(0.01)
+----
+60175	1992-01-04
+
+query tsv NN
+SELECT trim(r_name), count(*)
+FROM tpch_nation(1) JOIN tpch_region(1) ON n_regionkey = r_regionkey
+GROUP BY r_name
+ORDER BY r_name
+----
+AFRICA	5
+AMERICA	5
+ASIA	5
+EUROPE	5
+MIDDLE EAST	5
+
+statement error 42P13 user
+SELECT * FROM tpch_region(-1)
