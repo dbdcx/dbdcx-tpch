@@ -57,6 +57,8 @@ bazel build -c opt //:tpch   # bazel-bin/tpch.wasm
 bazel test //...
 ```
 
+`bazel test //:hyper_test_chromium` runs SQL on the extension in Hyper, with the hyperdb-wasm of the SDK.
+
 `bazel test //:dbgen_test` runs the compiled extension with `dbdcx-driver` and compares every table with the text
 output of tpchgen. The tests share a four-instance session to reuse the cached comment text.
 The driver schedules up to 64 workers on those instances.
