@@ -15,7 +15,7 @@ use dbdcx::Error;
 use dbdcx::arrow_array::{Array, RecordBatch};
 use dbdcx::arrow_buffer::Buffer;
 use dbdcx::arrow_schema::{Field, Schema, SchemaRef};
-use dbdcx::functions::{Description, Function, HostContext, Metadata, Scheduler, Task, Unit, Worker};
+use dbdcx::functions::{Description, Function, HostContext, Metadata, RunContext, TableWork, Unit, Worker};
 use dbdcx::runtime::logging::{Level, log};
 
 use arguments::Arguments;
@@ -83,7 +83,7 @@ impl<T: Table> Function for Dbgen<T> {
         })
     }
 
-    async fn run(metadata: &Metadata, scheduler: &mut Scheduler) -> Result<(), Error> {
+    async fn run(metadata: &Metadata, scheduler: &mut RunContext) -> Result<(), Error> {
         let arguments = Arguments::new(metadata)?;
         let units = T::units(arguments.scale_factor);
         let parts = Parts::new(&arguments, units);
@@ -99,11 +99,11 @@ impl<T: Table> Function for Dbgen<T> {
         let state = [&arguments.scale_factor.to_le_bytes()[..], &parts.count.to_le_bytes()].concat();
         // tpchgen counts parts from 1
         let numbers = (1..=parts.len).map(|part| (parts.first + part).to_le_bytes());
-        let task = Task::new(generate::<T>)
+        let task = TableWork::new(generate::<T>)
             .constant_state(state)
             .consumes_morsel_list(numbers)
             .produces_output();
-        scheduler.schedule_task(task).await?;
+        scheduler.yield_work(task).await?;
         Ok(())
     }
 }

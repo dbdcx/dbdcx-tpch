@@ -149,13 +149,7 @@ fn describes_the_columns() {
 #[test]
 fn scale_factor_0_has_no_rows() {
     for function in ["tpch_lineitem", "tpch_region"] {
-        assert!(
-            run(function, vec![Argument::Integer(0)])
-                .unwrap()
-                .run
-                .outputs
-                .is_empty()
-        );
+        assert!(run(function, vec![Argument::Integer(0)]).unwrap().outputs().is_empty());
     }
 }
 
