@@ -83,7 +83,7 @@ impl<T: Table> Function for Dbgen<T> {
         })
     }
 
-    async fn run(metadata: &Metadata, scheduler: &mut RunContext) -> Result<(), Error> {
+    async fn run(metadata: &Metadata, cx: &mut RunContext) -> Result<(), Error> {
         let arguments = Arguments::new(metadata)?;
         let units = T::units(arguments.scale_factor);
         let parts = Parts::new(&arguments, units);
@@ -95,7 +95,7 @@ impl<T: Table> Function for Dbgen<T> {
         let json =
             format!(r#"{{"scale_factor": {scale_factor}, "parts": {len}, "first_part": {first}, "of": {count}}}"#);
         log(Level::Info, "generating", &json);
-        scheduler.estimate(units as u64 * T::ROWS_PER_UNIT * parts.len as u64 / parts.count as u64);
+        cx.estimate(units as u64 * T::ROWS_PER_UNIT * parts.len as u64 / parts.count as u64);
         let state = [&arguments.scale_factor.to_le_bytes()[..], &parts.count.to_le_bytes()].concat();
         // tpchgen counts parts from 1
         let numbers = (1..=parts.len).map(|part| (parts.first + part).to_le_bytes());
@@ -103,7 +103,7 @@ impl<T: Table> Function for Dbgen<T> {
             .constant_state(state)
             .consumes_morsel_list(numbers)
             .produces_output();
-        scheduler.yield_work(task).await?;
+        cx.yield_work(task).await?;
         Ok(())
     }
 }
