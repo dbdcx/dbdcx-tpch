@@ -15,7 +15,7 @@ use dbdcx::Error;
 use dbdcx::arrow_array::{Array, RecordBatch};
 use dbdcx::arrow_buffer::Buffer;
 use dbdcx::arrow_schema::{Field, Schema, SchemaRef};
-use dbdcx::functions::{Description, Function, HostContext, Metadata, RunContext, TableWork, Unit, Worker};
+use dbdcx::functions::{Description, Function, HostContext, Metadata, RunContext, Unit, Work, Worker};
 use dbdcx::runtime::logging::{Level, log};
 
 use arguments::Arguments;
@@ -99,7 +99,7 @@ impl<T: Table> Function for Dbgen<T> {
         let state = [&arguments.scale_factor.to_le_bytes()[..], &parts.count.to_le_bytes()].concat();
         // tpchgen counts parts from 1
         let numbers = (1..=parts.len).map(|part| (parts.first + part).to_le_bytes());
-        let task = TableWork::new(generate::<T>)
+        let task = Work::new(generate::<T>)
             .constant_state(state)
             .consumes_morsel_list(numbers)
             .produces_output();
